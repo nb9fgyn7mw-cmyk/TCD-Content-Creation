@@ -76,4 +76,46 @@ function tog(k){st[k]=!st[k];save();draw()}
 function doneW(w){WEEKS.forEach(y=>y.t.forEach((r,i)=>{const k=y.w+"-"+i;if(!gone(r)&&!sk[k]&&eff(k,y.w)===w)st[k]=true}));save();draw()}
 function resetAll(){if(confirm("Clear all ticks, carry-overs and skipped tasks?")){st={};tl={};mv={};sk={};save();draw()}}
 draw();
-</script></body></html>
+</script><!-- BACKUP / RESTORE -->
+<div id="bk-bar" style="position:fixed;left:0;right:0;bottom:0;z-index:50;background:#14100Af2;border-top:1px solid #C9A84C44;padding:6px 10px;display:flex;gap:8px;align-items:center;justify-content:center;font-family:Georgia,serif">
+  <span id="bk-msg" style="font-size:9px;color:#F5E6C888;letter-spacing:.5px">Backup:</span>
+  <button type="button" onclick="bkExport()" style="background:#2D4A3E;color:#E4C977;border:1px solid #C9A84C44;border-radius:6px;font-size:11px;padding:5px 10px;cursor:pointer">Export backup</button>
+  <button type="button" onclick="document.getElementById('bk-file').click()" style="background:#231808;color:#E4C977;border:1px solid #C9A84C44;border-radius:6px;font-size:11px;padding:5px 10px;cursor:pointer">Import backup</button>
+  <input type="file" id="bk-file" accept=".json,application/json" style="display:none" onchange="bkImport(this)">
+</div>
+<div style="height:46px"></div>
+<script>
+var BK_KEYS=["tcd_content_cal2","tcd_tally1","tcd_mv1","tcd_sk1"];
+function bkNote(t){var m=document.getElementById("bk-msg");if(m)m.textContent=t;}
+(function(){try{var t=localStorage.getItem("tcd_cc_last_backup");bkNote(t?"Last backup: "+t:"No backup yet");}catch(e){}})();
+function bkExport(){
+  try{
+    var data={app:"TCD Content Calendar",version:1,exported:new Date().toISOString(),data:{}};
+    BK_KEYS.forEach(function(k){var v=localStorage.getItem(k);data.data[k]=v?JSON.parse(v):null;});
+    var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+    var a=document.createElement("a");
+    var d=new Date().toISOString().slice(0,10);
+    a.href=URL.createObjectURL(blob);a.download="tcd-content-calendar-backup-"+d+".json";
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    var stamp=new Date().toLocaleString();
+    localStorage.setItem("tcd_cc_last_backup",stamp);bkNote("Last backup: "+stamp);
+  }catch(e){alert("Export failed: "+e.message);}
+}
+function bkImport(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var o=JSON.parse(r.result);
+      if(!o||o.app!=="TCD Content Calendar"||!o.data)throw new Error("This is not a TCD Content Calendar backup file.");
+      var n=Object.keys(o.data.tcd_content_cal2||{}).length,m=Object.keys(o.data.tcd_sk1||{}).length;
+      if(!confirm("Replace everything on this device with the backup?\n\nBackup has "+n+" ticked tasks and "+m+" skipped tasks.\nExported: "+(o.exported||"unknown")))return;
+      BK_KEYS.forEach(function(k){if(o.data[k]!==null&&o.data[k]!==undefined)localStorage.setItem(k,JSON.stringify(o.data[k]));});
+      location.reload();
+    }catch(e){alert("Import failed: "+e.message);}
+    inp.value="";
+  };
+  r.readAsText(f);
+}
+</script>
+</body></html>
